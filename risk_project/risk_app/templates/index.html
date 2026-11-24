@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}首页看板 - 企业风险评估系统{% endblock %}
+{% block content %}
+<h2>系统概览</h2>
+<p class="sub">数据范围：{{ ent_total }} 家企业、{{ risk_total }} 条风险记录，综合平均分 {{ avg_score }} 分 · 更新时间 {{ now|date:"Y-m-d H:i" }}</p>
+
+<div class="cards">
+  <div class="card c1"><div class="num">{{ ent_total }}</div><div class="lbl">企业总数</div></div>
+  <div class="card c2"><div class="num">{{ risk_total }}</div><div class="lbl">风险记录数</div></div>
+  <div class="card c3"><div class="num">{{ high_total }}</div><div class="lbl">高风险企业</div></div>
+  <div class="card c4"><div class="num">{{ medium_total }} / {{ low_total }}</div><div class="lbl">中风险 / 低风险</div></div>
+</div>
+
+<div class="charts">
+  <div class="chart-box"><h3>风险等级分布</h3><div id="chart-level" class="chart"></div></div>
+  <div class="chart-box"><h3>经营状态分布</h3><div id="chart-cat" class="chart"></div></div>
+  <div class="chart-box"><h3>综合得分段分布</h3><div id="chart-band" class="chart"></div></div>
+</div>
+
+<div class="action-bar">
+  <a class="btn ghost" href="/chart/risk/">查看风险可视化</a>
+  <a class="btn ghost" href="/chart/enterprise/">查看企业可视化</a>
+  <a class="btn" href="/data/">浏览数据总表</a>
+</div>
+
+<h3>风险得分 TOP 10</h3>
+<table>
+  <thead><tr><th>#</th><th>企业名称</th><th>企业类型</th><th>综合得分</th><th>风险等级</th><th>操作</th></tr></thead>
+  <tbody>
+    {% for r in top10 %}
+    <tr>
+      <td>{{ forloop.counter }}</td>
+      <td class="name">{{ r.name|default:"—" }}</td>
+      <td>{{ r.qiye_type|default:"—" }}</td>
+      <td class="score">{{ r.total_risk_score|default:"—" }}</td>
+      <td><span class="badge {{ r.risk_level }}">{{ r.level_text }}</span></td>
+      <td class="actions"><a href="/risk/{{ r.id }}/">详情</a><a href="/risk/{{ r.id }}/report/">报告</a></td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="6" class="empty">暂无数据</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<script src="{% static 'js/echarts.min.js' %}"></script>
+<script>
+  var levelData = {{ level_json|safe }};
+  var catData = {{ status_json|safe }};
+  var bandData = {{ band_json|safe }};
+
+  var c1 = echarts.init(document.getElementById('chart-level'));
+  c1.setOption({
+    tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
+    color: ['#e05252', '#f5a623', '#4caf50', '#9aa5b1'],
+    series: [{ type: 'pie', radius: '58%', center: ['50%', '50%'],
+      label: { formatter: '{b}\n{d}%', fontSize: 12 }, data: levelData }]
+  });
+
+  var c2 = echarts.init(document.getElementById('chart-cat'));
+  c2.setOption({
+    tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
+    color: ['#2d6cdf', '#5b9bd5', '#9aa5b1'],
+    series: [{ type: 'pie', radius: '58%', center: ['50%', '50%'],
+      label: { formatter: '{b}\n{c}', fontSize: 12 }, data: catData }]
+  });
+
+  var c3 = echarts.init(document.getElementById('chart-band'));
+  c3.setOption({
+    tooltip: { trigger: 'axis' },
+    grid: { left: 50, right: 20, top: 20, bottom: 40 },
+    xAxis: { type: 'category', data: ['0-59', '60-69', '70-79', '80-89', '90-100'] },
+    yAxis: { type: 'value' },
+    series: [{ type: 'bar', barMaxWidth: 40, data: bandData,
+               itemStyle: { color: function (p) {
+                 return ['#e05252', '#f5a623', '#f7d154', '#69b46b', '#3f8cff'][p.dataIndex];
+               } } }]
+  });
+
+  window.addEventListener('resize', function () { c1.resize(); c2.resize(); c3.resize(); });
+</script>
+{% endblock %}

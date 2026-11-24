@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}注册 - 企业风险评估系统{% endblock %}
+{% block content %}
+<div class="login-wrap">
+  <div class="login-card">
+    <h1>注册普通用户</h1>
+    <p class="login-sub">注册后可使用风险报告、AI 预估与 NLP 识别功能</p>
+
+    {% for message in messages %}<p class="error">{{ message }}</p>{% endfor %}
+
+    <form method="post" action="/register/">
+      {% csrf_token %}
+      <label>用户名
+        <input type="text" name="username" value="{{ request.POST.username }}" required>
+      </label>
+      <label>邮箱
+        <input type="email" name="email" value="{{ request.POST.email }}">
+      </label>
+      <label>部门
+        <input type="text" name="department" value="{{ request.POST.department }}">
+      </label>
+      <label>密码
+        <input type="password" name="password" required>
+      </label>
+      <label>确认密码
+        <input type="password" name="password2" required>
+      </label>
+      <button type="submit">注 册</button>
+    </form>
+
+    <p class="alt"><a href="/login/">已有账号？返回登录</a></p>
+  </div>
+</div>
+{% endblock %}

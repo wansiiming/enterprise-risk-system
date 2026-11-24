@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}当前时间 - 企业风险评估系统{% endblock %}
+{% block content %}
+<h1>企业风险评估系统</h1>
+<p class="time">当前时间：{{ now|date:"Y-m-d H:i:s" }}</p>
+{% endblock %}

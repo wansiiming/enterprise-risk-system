@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}企业信息可视化 - 企业风险评估系统{% endblock %}
+{% block content %}
+<h2>企业信息可视化</h2>
+<p class="sub">共 {{ ent_total }} 家企业：注册资本 TOP10、成立年份分布、经营状态构成。</p>
+
+<div class="charts2">
+  <div class="chart-box"><h3>注册资本 TOP 10（万元）</h3><div id="chart-cap" class="chart tall"></div></div>
+  <div class="chart-box"><h3>成立年份分布（2000 年及以后）</h3><div id="chart-year" class="chart tall"></div></div>
+</div>
+<div class="charts2">
+  <div class="chart-box"><h3>经营状态构成</h3><div id="chart-status" class="chart"></div></div>
+  <div class="chart-box">
+    <h3>数据说明</h3>
+    <p class="report-meta">注册资本字段存在部分空值（约 11%），图表仅统计有值企业。</p>
+    <p class="report-meta">成立年份按 est_date 的年份分组；企业类别字段在源数据中均为 E，
+      因此改用经营状态反映企业构成。</p>
+    <div class="actions-line">
+      <a class="btn ghost" href="/enterprise/">企业列表</a>
+      <a class="btn ghost" href="/chart/risk/">风险可视化</a>
+    </div>
+  </div>
+</div>
+
+<script src="{% static 'js/echarts.min.js' %}"></script>
+<script>
+  var capData = {{ cap_json|safe }};
+  var yearData = {{ year_json|safe }};
+  var statusData = {{ status_json|safe }};
+
+  var c1 = echarts.init(document.getElementById('chart-cap'));
+  c1.setOption({
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' },
+               formatter: function (p) { return p[0].name + '<br>注册资本：' + p[0].value + ' 万元'; } },
+    grid: { left: 130, right: 60, top: 12, bottom: 24 },
+    xAxis: { type: 'value' },
+    yAxis: { type: 'category', data: capData.map(function (d) { return d[0]; }).reverse(),
+             axisLabel: { fontSize: 10 } },
+    series: [{ type: 'bar', barMaxWidth: 20, data: capData.map(function (d) { return d[1]; }).reverse(),
+               itemStyle: { color: '#2d6cdf', borderRadius: [0, 4, 4, 0] },
+               label: { show: true, position: 'right', fontSize: 10 } }]
+  });
+
+  var c2 = echarts.init(document.getElementById('chart-year'));
+  c2.setOption({
+    tooltip: { trigger: 'axis' },
+    grid: { left: 50, right: 20, top: 20, bottom: 40 },
+    xAxis: { type: 'category', data: yearData.map(function (d) { return d[0]; }),
+             axisLabel: { fontSize: 10, rotate: 40 } },
+    yAxis: { type: 'value' },
+    series: [{ type: 'line', smooth: true, symbolSize: 5,
+               data: yearData.map(function (d) { return d[1]; }),
+               lineStyle: { color: '#5b9bd5', width: 2 },
+               itemStyle: { color: '#2d6cdf' },
+               areaStyle: { color: 'rgba(45,108,223,0.15)' } }]
+  });
+
+  var c3 = echarts.init(document.getElementById('chart-status'));
+  c3.setOption({
+    tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
+    color: ['#2d6cdf', '#5b9bd5', '#9aa5b1'],
+    legend: { bottom: 0, fontSize: 12 },
+    series: [{ type: 'pie', radius: ['38%', '62%'], center: ['50%', '44%'],
+      label: { formatter: '{b}\n{d}%', fontSize: 12 }, data: statusData }]
+  });
+
+  window.addEventListener('resize', function () { c1.resize(); c2.resize(); c3.resize(); });
+</script>
+{% endblock %}

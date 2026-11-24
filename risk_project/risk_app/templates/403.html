@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}403 权限不足 - 企业风险评估系统{% endblock %}
+{% block content %}
+<div class="forbidden">
+  <div class="code">403</div>
+  <h2>权限不足</h2>
+  <p>当前账号无权访问该页面，请使用管理员账号登录，或返回首页继续浏览。</p>
+  <p><a class="btn" href="/">返回首页</a> <a class="btn ghost" href="/login/">重新登录</a></p>
+</div>
+{% endblock %}

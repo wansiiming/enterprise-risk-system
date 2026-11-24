@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}个人中心 - 企业风险评估系统{% endblock %}
+{% block content %}
+<h2>个人中心</h2>
+
+<div class="section">
+  <table class="kv">
+    <tr><th>用户名</th><td>{{ user.username }}</td></tr>
+    <tr><th>邮箱</th><td>{{ user.email|default:"—" }}</td></tr>
+    <tr><th>角色</th><td>{{ profile.role_text }}（{{ user_role }}）</td></tr>
+    <tr><th>注册时间</th><td>{{ user.date_joined|date:"Y-m-d H:i" }}</td></tr>
+    <tr><th>最近登录</th><td>{{ user.last_login|date:"Y-m-d H:i"|default:"—" }}</td></tr>
+  </table>
+</div>
+
+<div class="section">
+  <h3>修改资料</h3>
+  <form method="post" action="/profile/">
+    {% csrf_token %}
+    <div class="form-grid">
+      <div class="form-row"><label>部门</label>
+        <input type="text" name="department" value="{{ profile.department }}" maxlength="50"></div>
+      <div class="form-row"><label>联系电话</label>
+        <input type="text" name="phone" value="{{ profile.phone }}" maxlength="20"></div>
+    </div>
+    <div class="actions-line">
+      <button class="btn" type="submit">保存资料</button>
+      <a class="btn ghost" href="/password/">修改密码</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

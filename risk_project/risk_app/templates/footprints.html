@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}我的足迹 - 企业风险评估系统{% endblock %}
+{% block content %}
+<h2>我的足迹</h2>
+<p class="sub">
+  企业查询、风险查询、数据总表、两家对比、多公司对比、AI 预估都会自动留痕。
+  点「回到当时」即可恢复当时的页面和结果；多公司对比还能看到当时的 AI 回答。
+  {% if is_admin %}管理员可查看全部用户的足迹并进行删除管理。{% else %}这里只显示你自己的足迹。{% endif %}
+</p>
+
+<div class="toolbar">
+  <form method="get" action="/footprints/" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    {% if is_admin %}
+    <input type="text" name="username" value="{{ username }}" placeholder="按用户名筛选">
+    {% endif %}
+    <select name="module">
+      <option value="">全部模块</option>
+      {% for key, label in modules.items %}
+      <option value="{{ key }}" {% if module == key %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <button class="btn" type="submit">筛选</button>
+    <span class="hint">共 {{ page_obj.total }} 条足迹</span>
+  </form>
+  <form method="post" action="/footprints/clear/"
+        onsubmit="return confirm('确定清空你自己的全部足迹吗？');">
+    {% csrf_token %}
+    <button class="btn ghost" type="submit">清空我的足迹</button>
+  </form>
+</div>
+
+<table class="table">
+  <thead>
+    <tr>
+      <th>时间</th>
+      {% if is_admin %}<th>用户</th>{% endif %}
+      <th>模块</th><th>操作说明</th><th>结果数</th><th>操作</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for r in records %}
+    <tr>
+      <td>{{ r.created_at|date:"m-d H:i" }}</td>
+      {% if is_admin %}<td>{{ r.username }}</td>{% endif %}
+      <td>{{ r.module_text }}</td>
+      <td class="ellipsis" title="{{ r.title }}">
+        {{ r.title }}
+        {% if r.has_ai %}<span class="badge low">含 AI 回答</span>{% endif %}
+      </td>
+      <td>{{ r.result_count }}</td>
+      <td class="actions">
+        <a href="{{ r.url }}">回到当时</a>
+        <form method="post" action="/footprints/{{ r.id }}/delete/" style="display:inline"
+              onsubmit="return confirm('删除这条足迹？');">
+          {% csrf_token %}
+          <button class="link-btn" type="submit">删除</button>
+        </form>
+      </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="6" class="empty">还没有足迹，去查询企业、对比指标或做一次 AI 预估试试。</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<div class="pager">
+  <span>第 {{ page_obj.number }} / {{ page_obj.pages }} 页</span>
+  {% if page_obj.has_prev %}
+  <a href="?username={{ username|urlencode }}&amp;module={{ module }}&amp;page={{ page_obj.prev }}">上一页</a>
+  {% endif %}
+  {% if page_obj.has_next %}
+  <a href="?username={{ username|urlencode }}&amp;module={{ module }}&amp;page={{ page_obj.next }}">下一页</a>
+  {% endif %}
+</div>
+{% endblock %}

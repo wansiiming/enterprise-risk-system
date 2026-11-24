@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}企业风险信息 - 企业风险评估系统{% endblock %}
+{% block content %}
+<h2>企业风险指标</h2>
+<p class="sub">名称、风险等级、企业类型、综合得分区间、近 3 年裁判/被执行次数，任意组合查询；每次查询都会记入「我的足迹」。</p>
+
+<form class="filter" method="get" action="/risk/">
+  <input type="text" name="q" value="{{ q }}" placeholder="企业名称 / 法人">
+  <select name="level">
+    <option value="">全部等级</option>
+    <option value="low" {% if level == "low" %}selected{% endif %}>低风险</option>
+    <option value="medium" {% if level == "medium" %}selected{% endif %}>中风险</option>
+    <option value="high" {% if level == "high" %}selected{% endif %}>高风险</option>
+  </select>
+  <select name="type">
+    <option value="">全部企业类型</option>
+    {% for t in types %}
+    <option value="{{ t }}" {% if qtype == t %}selected{% endif %}>{{ t }}</option>
+    {% endfor %}
+  </select>
+  <span>得分</span>
+  <input class="num" type="text" name="score_min" value="{{ score_min }}" placeholder="下限">
+  <span>~</span>
+  <input class="num" type="text" name="score_max" value="{{ score_max }}" placeholder="上限">
+  <span>近3年裁判≥</span>
+  <input class="num" type="text" name="cai_min" value="{{ cai_min }}" placeholder="次数">
+  <span>近3年执行≥</span>
+  <input class="num" type="text" name="zhi_min" value="{{ zhi_min }}" placeholder="次数">
+  <select name="sort">
+    <option value="score_desc" {% if sort == "score_desc" %}selected{% endif %}>综合得分（高→低）</option>
+    <option value="score_asc" {% if sort == "score_asc" %}selected{% endif %}>综合得分（低→高）</option>
+    <option value="name" {% if sort == "name" %}selected{% endif %}>企业名称</option>
+    <option value="newest" {% if sort == "newest" %}selected{% endif %}>最近计算</option>
+  </select>
+  <button type="submit">查询</button>
+  <a class="reset" href="/risk/">重置</a>
+  <span class="total">共 {{ total }} 条</span>
+</form>
+
+<table>
+  <thead>
+    <tr>
+      <th>#</th><th>企业名称</th><th>法人</th><th>企业类型</th>
+      <th>财务</th><th>经营</th><th>法律</th><th>关联</th>
+      <th>综合得分</th><th>风险等级</th><th>操作</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for r in page_obj %}
+    <tr>
+      <td>{{ page_obj.start_index|add:forloop.counter0 }}</td>
+      <td class="name">{{ r.name|default:"—" }}</td>
+      <td>{{ r.f_ren|default:"—" }}</td>
+      <td>{{ r.qiye_type|default:"—" }}</td>
+      <td>{{ r.financial_score|default:"—" }}</td>
+      <td>{{ r.operation_score|default:"—" }}</td>
+      <td>{{ r.legal_score|default:"—" }}</td>
+      <td>{{ r.relation_score|default:"—" }}</td>
+      <td class="score">{{ r.total_risk_score|default:"—" }}</td>
+      <td><span class="badge {{ r.risk_level }}">{{ r.level_text }}</span></td>
+      <td class="actions">
+        <a href="/risk/{{ r.id }}/">详情</a>
+        <a href="/risk/{{ r.id }}/report/">报告</a>
+      </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="11" class="empty">没有查询到数据</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<div class="pager">
+  第 {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} 页，共 {{ total }} 条
+  {% if page_obj.has_previous %}
+    <a href="?{{ base_query }}&size={{ size }}&page={{ page_obj.previous_page_number }}">上一页</a>
+  {% endif %}
+  {% if page_obj.has_next %}
+    <a href="?{{ base_query }}&size={{ size }}&page={{ page_obj.next_page_number }}">下一页</a>
+  {% endif %}
+  <span class="sizes">每页：
+    <a href="?{{ base_query }}&size=10&page=1">10</a>
+    <a href="?{{ base_query }}&size=20&page=1">20</a>
+    <a href="?{{ base_query }}&size=50&page=1">50</a>
+  </span>
+</div>
+{% endblock %}

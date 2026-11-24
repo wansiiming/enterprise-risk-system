@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}本地 NLP 风险识别 - 企业风险评估系统{% endblock %}
+{% block content %}
+<h2>本地 NLP 文本风险识别</h2>
+<p class="sub">输入企业舆情文本，调用本地 Docker 化的 Flask + jieba 微服务识别风险标签；
+服务未启动时自动降级为本地关键词规则。</p>
+
+<div class="section">
+  <p class="report-meta">
+    微服务状态：
+    <span class="status-dot {{ service.online|yesno:'on,off' }}"></span>
+    <b>{% if service.online %}在线{% else %}离线（已启用本地降级）{% endif %}</b>
+    ｜ 服务地址 {{ service.url }}
+  </p>
+
+  <textarea class="big" id="nlp-text" placeholder="例如：该公司因合同纠纷被法院判决执行，近期出现欠薪与停业传闻，另有对外担保记录。"></textarea>
+  <div class="samples">
+    示例文本：
+    <a href="javascript:void(0)" data-text="该公司因合同纠纷被法院判决执行，近期出现欠薪与停业传闻，另有对外担保记录。">司法+经营</a>
+    <a href="javascript:void(0)" data-text="企业被监管部门处以罚款并要求限期整改，涉嫌违规经营，同时存在股权质押。">监管+关联</a>
+    <a href="javascript:void(0)" data-text="公司经营正常，未发现诉讼、处罚或欠薪等异常情况。">正常企业</a>
+  </div>
+
+  <div class="actions-line">
+    <button class="btn" id="nlp-btn" type="button">开始识别</button>
+    <span class="loading" id="nlp-tip"></span>
+  </div>
+
+  <div class="result-box" id="nlp-result" style="margin-top:14px">
+    <p class="placeholder">识别结果将显示在这里：风险标签、命中关键词与风险分值。</p>
+  </div>
+</div>
+
+{% csrf_token %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  var csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+  var input = document.getElementById('nlp-text');
+  var btn = document.getElementById('nlp-btn');
+  var tip = document.getElementById('nlp-tip');
+  var box = document.getElementById('nlp-result');
+
+  document.querySelectorAll('.samples a').forEach(function (a) {
+    a.addEventListener('click', function () { input.value = a.getAttribute('data-text'); });
+  });
+
+  btn.addEventListener('click', function () {
+    var text = input.value.trim();
+    if (!text) { box.innerHTML = '<p class="placeholder">请先输入待识别的文本。</p>'; return; }
+
+    btn.disabled = true;
+    tip.textContent = '识别中…';
+    box.innerHTML = '<p class="loading">正在调用 NLP 服务…</p>';
+
+    fetch('/api/model/analyze/', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': csrfToken,
+        'X-Requested-With': 'XMLHttpRequest'
+      },
+      body: JSON.stringify({ text: text })
+    }).then(function (resp) { return resp.json().then(function (body) { return { ok: resp.ok, body: body }; }); })
+      .then(function (res) {
+        if (!res.ok || res.body.code !== 0) {
+          box.innerHTML = '<p class="placeholder">识别失败：' + (res.body.message || '未知错误') + '</p>';
+          return;
+        }
+        var d = res.body.data;
+        var html = '<div class="result-meta">推理来源：<b>' +
+          (d.source === 'service' ? '本地 Flask + jieba 微服务' : '本地关键词规则（自动降级）') +
+          '</b> ｜ 文本长度 ' + (d.record ? d.record.length : text.length) + ' 字';
+        if (d.source !== 'service') {
+          html += ' ｜ NLP 微服务未启动，已使用同口径的本地关键词规则。';
+        }
+        html += '</div>';
+
+        html += '<h3 style="margin-top:0">识别到的风险维度</h3>';
+        if (d.labels && d.labels.length) {
+          d.labels.forEach(function (l) { html += '<span class="tag warn">' + l + '</span>'; });
+        } else {
+          html += '<p class="placeholder">未识别到明显风险标签。</p>';
+        }
+
+        html += '<h3>命中关键词</h3>';
+        if (d.keywords && d.keywords.length) {
+          d.keywords.forEach(function (k) { html += '<span class="tag">' + k + '</span>'; });
+        } else { html += '<p class="placeholder">无</p>'; }
+
+        html += '<h3>已排除的否定表述</h3>';
+        if (d.negated && d.negated.length) {
+          d.negated.forEach(function (n) {
+            html += '<span class="tag ok" title="' + n.context + '">' +
+                    n.negation + '·' + n.word + '</span>';
+          });
+          html += '<p class="placeholder">上述词出现在否定语境中（如“未发现处罚”），不计入风险命中。</p>';
+        } else { html += '<p class="placeholder">无</p>'; }
+
+        html += '<h3>风险分值</h3><p><b style="font-size:20px;color:#2d6cdf">' + d.score +
+                '</b> / 1.0（命中关键词越多，分值越高）</p>';
+        box.innerHTML = html;
+      })
+      .catch(function (err) {
+        box.innerHTML = '<p class="placeholder">请求异常：' + err + '</p>';
+      })
+      .finally(function () { btn.disabled = false; tip.textContent = ''; });
+  });
+</script>
+{% endblock %}

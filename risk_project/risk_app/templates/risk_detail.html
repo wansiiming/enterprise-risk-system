@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}风险详情 - 企业风险评估系统{% endblock %}
+{% block content %}
+<h2>风险指标详情</h2>
+<p><a href="/risk/">返回列表</a> ｜ <a href="/risk/{{ obj.id }}/report/">查看完整报告</a></p>
+
+<div class="detail-grid">
+  <div class="section">
+    <h3>企业基本信息</h3>
+    <table class="kv">
+      <tr><th>企业名称</th><td>{{ obj.name|default:"—" }}</td></tr>
+      <tr><th>法人</th><td>{{ obj.f_ren|default:"—" }}</td></tr>
+      <tr><th>企业类型</th><td>{{ obj.qiye_type|default:"—" }}</td></tr>
+      <tr><th>注册资金</th><td>{{ obj.zhuce_money|default:"—" }} 万元</td></tr>
+      <tr><th>经营范围</th><td>{{ obj.jing_fan|default:"—"|truncatechars:140 }}</td></tr>
+      <tr><th>关联企业记录</th><td>
+        {% if ent %}<a href="/enterprise/{{ ent.id }}/">{{ ent.firm_name }}</a>（{{ ent.status_text }}）
+        {% else %}—{% endif %}</td></tr>
+    </table>
+  </div>
+
+  <div class="section">
+    <h3>四维得分雷达图</h3>
+    <div id="radar" class="chart"></div>
+    <p class="report-meta">综合得分 <b class="score">{{ result.total }}</b> 分 ·
+      <span class="badge {{ result.level }}">{{ obj.level_text }}</span></p>
+  </div>
+</div>
+
+<div class="section">
+  <h3>四维得分明细</h3>
+  <div class="score-list">
+    <div class="score-item {{ result.level }}">
+      <span>财务维度</span>
+      <div class="score-bar"><span style="width: {% widthratio result.financial 25 100 %}%"></span></div>
+      <span>{{ result.financial|floatformat:2 }} / 25</span>
+    </div>
+    <div class="score-item {{ result.level }}">
+      <span>经营维度</span>
+      <div class="score-bar"><span style="width: {% widthratio result.operation 25 100 %}%"></span></div>
+      <span>{{ result.operation|floatformat:2 }} / 25</span>
+    </div>
+    <div class="score-item {{ result.level }}">
+      <span>法律维度</span>
+      <div class="score-bar"><span style="width: {% widthratio result.legal 25 100 %}%"></span></div>
+      <span>{{ result.legal|floatformat:2 }} / 25</span>
+    </div>
+    <div class="score-item {{ result.level }}">
+      <span>关联维度</span>
+      <div class="score-bar"><span style="width: {% widthratio result.relation 25 100 %}%"></span></div>
+      <span>{{ result.relation|floatformat:2 }} / 25</span>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <h3>12 项风险指标</h3>
+  <table>
+    <thead><tr><th>指标</th><th>近 1 年</th><th>近 2 年</th><th>近 3 年</th></tr></thead>
+    <tbody>
+      <tr><td>裁判次数</td><td>{{ obj.cai_1 }}</td><td>{{ obj.cai_2 }}</td><td>{{ obj.cai_3 }}</td></tr>
+      <tr><td>立案数</td><td>{{ obj.s_an_1 }}</td><td>{{ obj.s_an_2 }}</td><td>{{ obj.s_an_3 }}</td></tr>
+      <tr><td>被立案数</td><td>{{ obj.li_an_1 }}</td><td>{{ obj.li_an_2 }}</td><td>{{ obj.li_an_3 }}</td></tr>
+      <tr><td>被执行数</td><td>{{ obj.zhi_1 }}</td><td>{{ obj.zhi_2 }}</td><td>{{ obj.zhi_3 }}</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="actions-line">
+  <a class="btn" href="/risk/{{ obj.id }}/report/">生成风险报告</a>
+  <a class="btn ghost" href="/chart/compare/?id1={{ obj.id }}&id2={{ obj.id }}">加入指标对比</a>
+</div>
+
+<script src="{% static 'js/echarts.min.js' %}"></script>
+<script>
+  var radar = {{ radar_json|safe }};
+  var chart = echarts.init(document.getElementById('radar'));
+  chart.setOption({
+    tooltip: {},
+    radar: {
+      indicator: radar.indicator,
+      radius: '62%',
+      axisName: { color: '#4a5568', fontSize: 12 },
+      splitLine: { lineStyle: { color: '#e2e8f0' } },
+      splitArea: { areaStyle: { color: ['#fbfdff', '#f4f8ff'] } }
+    },
+    series: [{
+      type: 'radar',
+      areaStyle: { opacity: 0.35 },
+      lineStyle: { color: '#2d6cdf', width: 2 },
+      itemStyle: { color: '#2d6cdf' },
+      data: [{ value: radar.values, name: '四维得分' }]
+    }]
+  });
+  window.addEventListener('resize', function () { chart.resize(); });
+</script>
+{% endblock %}

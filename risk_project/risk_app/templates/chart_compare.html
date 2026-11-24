@@ -1,0 +1,489 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}指标对比 - 企业风险评估系统{% endblock %}
+{% block content %}
+<h2>企业指标对比</h2>
+<p class="sub">上方支持两家企业精细对比；下方可按条件多次筛选、累积勾选最多 100 家企业，再统一对比，并可让 AI 做总结与筛选建议。</p>
+
+<h3 class="block-title">一、两家企业对比</h3>
+<form class="filter" method="get" action="/chart/compare/">
+  <input type="hidden" name="action" value="two">
+  <label>企业 A</label>
+  <select name="id1" class="wide">
+    {% for r in candidates %}
+    <option value="{{ r.id }}" {% if r.id == id1 %}selected{% endif %}>
+      {{ r.enterprise.firm_name|default:r.name|truncatechars:26 }}（{{ r.total_risk_score }} 分）
+    </option>
+    {% endfor %}
+  </select>
+  <label>企业 B</label>
+  <select name="id2" class="wide">
+    {% for r in candidates %}
+    <option value="{{ r.id }}" {% if r.id == id2 %}selected{% endif %}>
+      {{ r.enterprise.firm_name|default:r.name|truncatechars:26 }}（{{ r.total_risk_score }} 分）
+    </option>
+    {% endfor %}
+  </select>
+  <button type="submit">对比</button>
+</form>
+
+<div class="charts2">
+  <div class="chart-box"><h3>四维得分对比（满分 25）</h3><div id="chart-radar" class="chart tall"></div></div>
+  <div class="chart-box"><h3>综合得分对比</h3><div id="chart-total" class="chart tall"></div></div>
+</div>
+
+<div class="section">
+  <h3>12 项指标对比（次）</h3>
+  <table>
+    <thead>
+      <tr><th>指标</th>
+        <th>{{ compare_name1 }}</th><th>{{ compare_name2 }}</th></tr>
+    </thead>
+    <tbody>
+      {% for row in indicators %}
+      <tr>
+        <td>{{ row.label }}</td>
+        <td>{{ row.v1.0 }} / {{ row.v1.1 }} / {{ row.v1.2 }}</td>
+        <td>{{ row.v2.0 }} / {{ row.v2.1 }} / {{ row.v2.2 }}</td>
+      </tr>
+      {% endfor %}
+      <tr>
+        <td>对应企业</td>
+        <td>{{ compare_name1 }}</td>
+        <td>{{ compare_name2 }}</td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="report-meta">表中每组数字依次为近 1 年 / 近 2 年 / 近 3 年。</p>
+</div>
+
+<div class="actions-line">
+  {% if r1 %}<a class="btn ghost" href="/risk/{{ r1.id }}/">查看 A 的详情</a>{% endif %}
+  {% if r2 %}<a class="btn ghost" href="/risk/{{ r2.id }}/">查看 B 的详情</a>{% endif %}
+</div>
+
+<h3 class="block-title" id="multi">二、多公司对比（最多 100 家）</h3>
+<p class="sub">可以先筛选一批、勾选，再换条件继续筛选并累积勾选；勾选状态在多次筛选之间保留，点「对比选中」才生成对比结果。</p>
+
+<form method="get" action="/chart/compare/#multi" id="multi-form">
+  <input type="hidden" name="id1" value="{{ id1 }}">
+  <input type="hidden" name="id2" value="{{ id2 }}">
+  <div id="sel-holder"></div>
+
+  <div class="filter">
+    <input type="text" name="mq" value="{{ mcond.q }}" placeholder="企业名称 / 法人">
+    <select name="mstatus">
+      <option value="">全部状态</option>
+      <option value="1" {% if mcond.status == "1" %}selected{% endif %}>在营</option>
+      <option value="2" {% if mcond.status == "2" %}selected{% endif %}>注销</option>
+      <option value="3" {% if mcond.status == "3" %}selected{% endif %}>吊销</option>
+      <option value="4" {% if mcond.status == "4" %}selected{% endif %}>迁出</option>
+    </select>
+    <select name="mlevel">
+      <option value="">全部等级</option>
+      <option value="high" {% if mcond.level == "high" %}selected{% endif %}>高风险</option>
+      <option value="medium" {% if mcond.level == "medium" %}selected{% endif %}>中风险</option>
+      <option value="low" {% if mcond.level == "low" %}selected{% endif %}>低风险</option>
+    </select>
+    <select name="mtype">
+      <option value="">全部类型</option>
+      {% for t in mtypes %}
+      <option value="{{ t }}" {% if mcond.type == t %}selected{% endif %}>{{ t }}</option>
+      {% endfor %}
+    </select>
+    <span>得分</span>
+    <input class="num" type="text" name="mscore_min" value="{{ mcond.score_min }}" placeholder="下限">
+    <span>~</span>
+    <input class="num" type="text" name="mscore_max" value="{{ mcond.score_max }}" placeholder="上限">
+    <span>资本(万)</span>
+    <input class="num" type="text" name="mcap_min" value="{{ mcond.cap_min }}" placeholder="下限">
+    <span>~</span>
+    <input class="num" type="text" name="mcap_max" value="{{ mcond.cap_max }}" placeholder="上限">
+    <button type="submit" name="action" value="filter">筛选</button>
+    <a class="reset" href="/chart/compare/">重置</a>
+    <span class="total">命中 {{ mtotal }} 家，最多展示 100 家</span>
+  </div>
+
+  <div class="sel-bar">
+    <span>已选 <b id="sel-count">0</b> 家</span>
+    <div id="sel-chips" class="chips"></div>
+    <button class="btn ghost" type="button" id="clear-sel-btn">清空已选</button>
+  </div>
+
+  <table class="select-table">
+    <thead>
+      <tr>
+        <th style="width:36px"><input type="checkbox" id="check-all" title="全选当前结果"></th>
+        <th>企业名称</th><th>经营状态</th><th>综合得分</th><th>风险等级</th><th>操作</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in pool %}
+      <tr>
+        <td><input type="checkbox" class="sel-box" value="{{ r.id }}"
+                   data-name="{{ r.enterprise.firm_name|default:r.name }}"></td>
+        <td class="name">{{ r.enterprise.firm_name|default:r.name }}</td>
+        <td>{{ r.enterprise.status_text|default:"—" }}</td>
+        <td class="score">{{ r.total_risk_score|default:"—" }}</td>
+        <td><span class="badge {{ r.risk_level }}">{{ r.level_text }}</span></td>
+        <td class="actions">
+          <a href="/risk/{{ r.id }}/">风险详情</a>
+          {% if r.enterprise %}<a href="/enterprise/{{ r.enterprise.id }}/">企业详情</a>{% endif %}
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="6" class="empty">没有符合条件的企业</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="actions-line">
+    <button class="btn" type="submit" name="action" value="compare">对比选中</button>
+    <button class="btn ghost" type="button" id="select-all-btn">全选当前结果</button>
+    <span class="hint">最多 100 家；再次筛选不会丢失已勾选的企业</span>
+  </div>
+</form>
+
+{% if rows %}
+<div class="section" id="multi-result">
+  <h3>对比结果</h3>
+  <div class="cards">
+    <div class="card"><div class="num">{{ rows|length }} 家</div><div class="lbl">参与对比</div></div>
+    <div class="card"><div class="num">{{ avg_score }}</div><div class="lbl">平均综合得分</div></div>
+    <div class="card c3"><div class="num">{{ high_count }} 家</div><div class="lbl">高风险企业</div></div>
+  </div>
+
+  <div class="chart-box">
+    <h3>综合得分排序（分数越低风险越高，点击柱子可查看详情）</h3>
+    <div id="chart-multi" class="chart" style="height:620px"></div>
+  </div>
+
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr><th>#</th><th>企业名称</th><th>财务</th><th>经营</th><th>法律</th>
+          <th>关联</th><th>综合</th><th>等级</th><th>操作</th></tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td>{{ forloop.counter }}</td>
+          <td class="name">{{ r.name }}</td>
+          <td>{{ r.financial }}</td><td>{{ r.operation }}</td>
+          <td>{{ r.legal }}</td><td>{{ r.relation }}</td>
+          <td class="score">{{ r.total }}</td>
+          <td><span class="badge {{ r.level }}">{{ r.level_text }}</span></td>
+          <td class="actions">
+            <a href="/risk/{{ r.id }}/">风险详情</a>
+            {% if r.enterprise_id %}<a href="/enterprise/{{ r.enterprise_id }}/">企业详情</a>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="section ai-panel">
+    <h3>AI 综合评价</h3>
+    {% csrf_token %}
+    {% if user.is_authenticated %}
+    <p class="sub">让云端大模型根据上面 {{ rows|length }} 家企业的评分做整体总结、找出最需要关注的企业并给出组合建议。</p>
+    <button class="btn" type="button" id="ai-btn">让 AI 评价这 {{ rows|length }} 家企业</button>
+    <span class="hint" id="ai-status"></span>
+    <div id="ai-result" class="ai-result" hidden></div>
+    {% else %}
+    <p class="sub"><a href="/login/">登录</a>后可以使用 AI 评价。</p>
+    {% endif %}
+  </div>
+</div>
+{% elif action == "compare" %}
+<p class="sub">还没有选择企业，请先在上方勾选后再点「对比选中」。</p>
+{% endif %}
+
+{{ compare_data|json_script:"compare-data" }}
+{{ multi_data|json_script:"multi-data" }}
+{{ sel_ids|json_script:"sel-ids" }}
+{{ ai_snapshot|json_script:"ai-snapshot" }}
+<script src="{% static 'js/echarts.min.js' %}"></script>
+<script>
+  var cmp = JSON.parse(document.getElementById('compare-data').textContent);
+  var multi = JSON.parse(document.getElementById('multi-data').textContent);
+  var serverSel = JSON.parse(document.getElementById('sel-ids').textContent);
+  var aiSnapshot = JSON.parse(document.getElementById('ai-snapshot').textContent);
+  var footprintId = {{ footprint_id|default:"null" }};
+
+  // 对比结果放在候选列表上方，避免选完 100 家后要滚很久才能看到结果
+  var multiResultEl = document.getElementById('multi-result');
+  var multiFormEl = document.getElementById('multi-form');
+  if (multiResultEl && multiFormEl) {
+    multiFormEl.parentNode.insertBefore(multiResultEl, multiFormEl);
+  }
+
+  var c1 = echarts.init(document.getElementById('chart-radar'));
+  c1.setOption({
+    tooltip: {},
+    legend: { bottom: 0, fontSize: 11 },
+    radar: {
+      indicator: [{ name: '财务', max: 25 }, { name: '经营', max: 25 },
+                  { name: '法律', max: 25 }, { name: '关联', max: 25 }],
+      radius: '58%',
+      axisName: { color: '#4a5568', fontSize: 12 },
+      splitLine: { lineStyle: { color: '#e2e8f0' } }
+    },
+    color: ['#2d6cdf', '#e05252'],
+    series: [{ type: 'radar', areaStyle: { opacity: 0.25 },
+      data: [{ value: cmp.dim1, name: cmp.name1 }, { value: cmp.dim2, name: cmp.name2 }] }]
+  });
+
+  var c2 = echarts.init(document.getElementById('chart-total'));
+  c2.setOption({
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+    grid: { left: 50, right: 20, top: 20, bottom: 60 },
+    xAxis: { type: 'category', data: [cmp.name1, cmp.name2],
+             axisLabel: { fontSize: 10, interval: 0, width: 120, overflow: 'truncate' } },
+    yAxis: { type: 'value', max: 100 },
+    series: [{ type: 'bar', barMaxWidth: 52, data: [cmp.total1, cmp.total2],
+               itemStyle: { color: function (p) {
+                 return ['#2d6cdf', '#e05252'][p.dataIndex];
+               } },
+               label: { show: true, position: 'top', formatter: '{c} 分' } }]
+  });
+
+  // ---------------- 多公司图表
+  var multiChart = null;
+  if (multi.names.length) {
+    var el = document.getElementById('chart-multi');
+    multiChart = echarts.init(el);
+    var colors = { high: '#e05252', medium: '#e8a33d', low: '#4a9e5c' };
+    var zoomEnd = multi.names.length > 20 ? Math.max(15, 100 * 20 / multi.names.length) : 100;
+    multiChart.setOption({
+      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+      grid: { left: 10, right: 70, top: 10, bottom: 10, containLabel: true },
+      xAxis: { type: 'value', max: 100, name: '综合得分' },
+      yAxis: { type: 'category', inverse: true, data: multi.names,
+               axisLabel: { fontSize: 10 } },
+      dataZoom: multi.names.length > 20 ? [{
+        type: 'slider', yAxisIndex: 0, start: 0, end: zoomEnd, width: 14, right: 6
+      }] : [],
+      series: [{
+        type: 'bar', barMaxWidth: 16,
+        data: multi.totals.map(function (v, i) {
+          return { value: v, itemStyle: { color: colors[multi.levels[i]] || '#2d6cdf' } };
+        }),
+        label: { show: true, position: 'right', fontSize: 10 }
+      }]
+    });
+    multiChart.on('click', function (params) {
+      var id = multi.ids[params.dataIndex];
+      if (id) { window.location.href = '/risk/' + id + '/'; }
+    });
+  }
+
+  window.addEventListener('resize', function () {
+    c1.resize(); c2.resize();
+    if (multiChart) { multiChart.resize(); }
+  });
+
+  // ---------------- 跨筛选保留勾选
+  var STORE_KEY = 'risk_compare_selected_v1';
+  var selected = {};
+  try { selected = JSON.parse(localStorage.getItem(STORE_KEY) || '{}') || {}; } catch (e) { selected = {}; }
+  // 直接打开带结果的链接时，用本次结果补全名称
+  multi.ids.forEach(function (id, i) {
+    if (!(id in selected)) { selected[id] = multi.names[i]; }
+  });
+  serverSel.forEach(function (id) {
+    if (!(id in selected)) { selected[id] = ''; }
+  });
+
+  function saveSel() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(selected)); } catch (e) {}
+  }
+
+  function fillNames() {
+    document.querySelectorAll('.sel-box').forEach(function (box) {
+      var id = box.value;
+      if ((id in selected) && !selected[id]) {
+        selected[id] = box.getAttribute('data-name') || '';
+      }
+    });
+  }
+
+  function renderChips() {
+    var chips = document.getElementById('sel-chips');
+    if (!chips) { return; }
+    chips.innerHTML = '';
+    Object.keys(selected).forEach(function (id) {
+      var chip = document.createElement('span');
+      chip.className = 'chip';
+      chip.appendChild(document.createTextNode(selected[id] || ('#' + id)));
+      var x = document.createElement('button');
+      x.type = 'button';
+      x.textContent = '×';
+      x.title = '移除';
+      x.addEventListener('click', function () {
+        delete selected[id];
+        refreshSel();
+      });
+      chip.appendChild(x);
+      chips.appendChild(chip);
+    });
+  }
+
+  function refreshSel() {
+    fillNames();
+    document.querySelectorAll('.sel-box').forEach(function (box) {
+      box.checked = (box.value in selected);
+    });
+    saveSel();
+    var count = document.getElementById('sel-count');
+    if (count) { count.textContent = Object.keys(selected).length; }
+    renderChips();
+  }
+
+  document.querySelectorAll('.sel-box').forEach(function (box) {
+    box.addEventListener('change', function () {
+      if (box.checked) {
+        selected[box.value] = box.getAttribute('data-name') || '';
+      } else {
+        delete selected[box.value];
+      }
+      refreshSel();
+    });
+  });
+
+  var allBox = document.getElementById('check-all');
+  if (allBox) {
+    allBox.addEventListener('change', function () {
+      document.querySelectorAll('.sel-box').forEach(function (box) {
+        if (allBox.checked) {
+          selected[box.value] = box.getAttribute('data-name') || '';
+        } else {
+          delete selected[box.value];
+        }
+      });
+      refreshSel();
+    });
+  }
+
+  var selectAllBtn = document.getElementById('select-all-btn');
+  if (selectAllBtn) {
+    selectAllBtn.addEventListener('click', function () {
+      document.querySelectorAll('.sel-box').forEach(function (box) {
+        selected[box.value] = box.getAttribute('data-name') || '';
+      });
+      refreshSel();
+    });
+  }
+
+  var clearBtn = document.getElementById('clear-sel-btn');
+  if (clearBtn) {
+    clearBtn.addEventListener('click', function () {
+      selected = {};
+      refreshSel();
+    });
+  }
+
+  var multiForm = document.getElementById('multi-form');
+  if (multiForm) {
+    multiForm.addEventListener('submit', function (e) {
+      var act = (e.submitter && e.submitter.value) || 'filter';
+      var ids = Object.keys(selected);
+      if (act === 'compare' && ids.length === 0) {
+        e.preventDefault();
+        alert('请先勾选至少一家企业再对比');
+        return;
+      }
+      var holder = document.getElementById('sel-holder');
+      holder.innerHTML = '';
+      ids.forEach(function (id) {
+        var input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = 'sel';
+        input.value = id;
+        holder.appendChild(input);
+      });
+    });
+  }
+  refreshSel();
+
+  // ---------------- AI 评价
+  var aiBtn = document.getElementById('ai-btn');
+  if (aiBtn) {
+    aiBtn.addEventListener('click', function () {
+      var ids = [{% for r in rows %}{{ r.id }}{% if not forloop.last %},{% endif %}{% endfor %}];
+      var status = document.getElementById('ai-status');
+      var panel = document.getElementById('ai-result');
+      var tokenInput = document.querySelector('[name=csrfmiddlewaretoken]');
+      aiBtn.disabled = true;
+      status.textContent = 'AI 分析中，请稍候…';
+      panel.hidden = true;
+      fetch('/api/compare/ai/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': tokenInput ? tokenInput.value : ''
+        },
+        body: JSON.stringify({ ids: ids, provider: 'cloud', history_id: footprintId })
+      }).then(function (resp) { return resp.json(); }).then(function (res) {
+        if (res.code !== 0) { throw new Error(res.message || '分析失败'); }
+        renderAI(res.data);
+        status.textContent = '完成，用时 ' + res.data.elapsed + ' 秒';
+      }).catch(function (err) {
+        status.textContent = '分析失败：' + err.message;
+      }).then(function () { aiBtn.disabled = false; });
+    });
+  }
+
+  function renderAI(data) {
+    var panel = document.getElementById('ai-result');
+    panel.innerHTML = '';
+    var src = data.source === 'llm' ? '云端大模型'
+            : (data.source === 'local_llm' ? '本地模型' : '本地规则引擎');
+    var meta = document.createElement('p');
+    meta.className = 'report-meta';
+    meta.textContent = '来源：' + src + '（' + data.model + '）｜参与企业 ' + data.count + ' 家';
+    panel.appendChild(meta);
+
+    var summary = document.createElement('p');
+    summary.className = 'ai-summary';
+    summary.textContent = data.summary || '';
+    panel.appendChild(summary);
+
+    if (data.focus && data.focus.length) {
+      var h = document.createElement('h4');
+      h.textContent = '重点关注';
+      panel.appendChild(h);
+      var ul = document.createElement('ul');
+      data.focus.forEach(function (item) {
+        var li = document.createElement('li');
+        li.textContent = item;
+        ul.appendChild(li);
+      });
+      panel.appendChild(ul);
+    }
+    if (data.suggestions && data.suggestions.length) {
+      var h2 = document.createElement('h4');
+      h2.textContent = '组合建议';
+      panel.appendChild(h2);
+      var ul2 = document.createElement('ul');
+      data.suggestions.forEach(function (item) {
+        var li = document.createElement('li');
+        li.textContent = item;
+        ul2.appendChild(li);
+      });
+      panel.appendChild(ul2);
+    }
+    panel.hidden = false;
+  }
+
+  // 从「我的足迹」点回来时，直接展示当时保存的 AI 回答
+  if (aiSnapshot) {
+    renderAI(aiSnapshot);
+    var snapStatus = document.getElementById('ai-status');
+    if (snapStatus) {
+      snapStatus.textContent = '已加载当时的 AI 回答（' + (aiSnapshot.model || '') + '）';
+    }
+  }
+</script>
+{% endblock %}

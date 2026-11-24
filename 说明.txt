@@ -1,0 +1,30 @@
+﻿《企业风险评估系统》系统源代码说明
+学号：249990431    姓名：王子鸣
+
+一、提交范围
+本压缩包只包含完整版（8001）源代码，课程工程版（8000）不在本次提交范围内。
+
+二、目录结构
+risk_project/          Django 完整工程：risk_app、模板、静态资源、本地大模型、NLP 服务
+sql/                   建表与索引脚本
+requirements.txt       Python 依赖
+README.md              项目说明与运行步骤
+
+三、运行环境
+Python 3.x、Django 4.2、MySQL 8.0（端口 3308，库 risk_assessment）、Chrome/Edge
+NLP：Docker 镜像 risk-nlp:2.0，端口 5001
+
+四、启动步骤
+1. 安装依赖：pip install -r requirements.txt
+2. 建库并导入 sql/ 下的脚本，按本机情况修改 risk_project/risk_project/settings.py 的数据库连接
+3. 启动：cd risk_project，然后 python manage.py runserver 127.0.0.1:8001
+4. NLP（可选）：cd risk_project/nlp_service，docker build -t risk-nlp:2.0 .，再 docker run -d -p 5001:5001 risk-nlp:2.0
+5. 云端大模型：在 risk_project/llm_config.json 填入自己的 DeepSeek API Key（提交版本已清空，避免泄露）
+
+五、演示账号
+admin / admin123456（管理员）
+demo  / demo123456（普通用户）
+
+六、数据与测试
+数据规模：企业 10000 条、风险记录 10000 条；平均综合得分 61.39，高风险 2503、中风险 3497、低风险 4000。
+测试命令：cd risk_project，然后 python manage.py test

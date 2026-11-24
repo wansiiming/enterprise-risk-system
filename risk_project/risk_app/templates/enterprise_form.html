@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}{% if mode == "add" %}新增企业{% else %}编辑企业{% endif %} - 管理后台{% endblock %}
+{% block content %}
+<h2>{% if mode == "add" %}新增企业{% else %}编辑企业{% endif %}</h2>
+<p><a href="/admin/backend/">返回管理后台</a></p>
+
+<div class="form-card">
+  <form method="post">
+    {% csrf_token %}
+    <div class="form-grid">
+      {% for field in form %}
+      <div class="form-row">
+        <label>{{ field.label }}</label>
+        {{ field }}
+        {% if field.errors %}<ul class="errorlist">{% for e in field.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    <div class="actions-line">
+      <button class="btn" type="submit">保存</button>
+      <a class="btn gray" href="/admin/backend/">取消</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

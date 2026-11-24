@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}登录 - 企业风险评估系统{% endblock %}
+{% block content %}
+<div class="login-wrap">
+  <div class="login-card">
+    <h1>企业风险评估系统</h1>
+    <p class="login-sub">模型开发综合实训（20262011） · 用户登录</p>
+
+    {% for message in messages %}<p class="error">{{ message }}</p>{% endfor %}
+
+    <form method="post" action="/login/">
+      {% csrf_token %}
+      <label>用户名
+        <input type="text" name="username" value="{{ request.POST.username }}" autofocus required>
+      </label>
+      <label>密码
+        <input type="password" name="password" required>
+      </label>
+      <label class="inline"><input type="checkbox" name="remember"> 记住我（7 天内免登录）</label>
+      <button type="submit">登 录</button>
+      <input type="hidden" name="next" value="{{ next }}">
+    </form>
+
+    <p class="alt"><a href="/register/">没有账号？注册普通用户</a></p>
+    <div class="demo">
+      演示账号：<br>
+      管理员 <b>admin / admin123456</b>（企业增删改查、用户管理）<br>
+      普通用户 <b>demo / demo123456</b>（风险报告、AI 预估、NLP 识别）
+    </div>
+  </div>
+</div>
+{% endblock %}

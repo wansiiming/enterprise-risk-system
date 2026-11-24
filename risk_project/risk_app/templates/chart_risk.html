@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}风险指标可视化 - 企业风险评估系统{% endblock %}
+{% block content %}
+<h2>企业风险指标可视化</h2>
+<p class="sub">共 {{ risk_total }} 条风险记录：等级构成、得分段分布、四维平均分与 12 项指标年度对比。</p>
+
+<div class="charts">
+  <div class="chart-box"><h3>风险等级构成</h3><div id="chart-level" class="chart"></div></div>
+  <div class="chart-box"><h3>综合得分段分布</h3><div id="chart-band" class="chart"></div></div>
+  <div class="chart-box"><h3>四维平均得分（满分 25）</h3><div id="chart-dim" class="chart"></div></div>
+</div>
+
+<div class="charts2">
+  <div class="chart-box"><h3>12 项指标年度平均次数</h3><div id="chart-indicator" class="chart tall"></div></div>
+  <div class="chart-box">
+    <h3>图表解读</h3>
+    <p class="report-meta">得分越高代表风险越低：≥80 低风险、50~79 中风险、&lt;50 高风险。</p>
+    <p class="report-meta">四维得分由近三年指标平均值换算（单维 25 - 平均次数，最低 0 分）。</p>
+    <p class="report-meta">12 项指标为全量 1 万条记录的平均值，用于观察整体趋势。</p>
+    <div class="actions-line">
+      <a class="btn ghost" href="/chart/enterprise/">企业可视化</a>
+      <a class="btn ghost" href="/chart/compare/">指标对比</a>
+      <a class="btn ghost" href="/risk/">风险列表</a>
+    </div>
+  </div>
+</div>
+
+<script src="{% static 'js/echarts.min.js' %}"></script>
+<script>
+  var levelData = {{ level_json|safe }};
+  var bandData = {{ band_json|safe }};
+  var dimData = {{ dim_json|safe }};
+  var indicator = {{ indicator_json|safe }};
+
+  var c1 = echarts.init(document.getElementById('chart-level'));
+  c1.setOption({
+    tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
+    color: ['#e05252', '#f5a623', '#4caf50'],
+    series: [{ type: 'pie', radius: '58%', center: ['50%', '50%'],
+      label: { formatter: '{b}\n{d}%', fontSize: 12 }, data: levelData }]
+  });
+
+  var c2 = echarts.init(document.getElementById('chart-band'));
+  c2.setOption({
+    tooltip: { trigger: 'axis' },
+    grid: { left: 50, right: 20, top: 20, bottom: 40 },
+    xAxis: { type: 'category', data: ['0-59', '60-69', '70-79', '80-89', '90-100'] },
+    yAxis: { type: 'value' },
+    series: [{ type: 'bar', barMaxWidth: 40, data: bandData,
+               itemStyle: { color: function (p) {
+                 return ['#e05252', '#f5a623', '#f7d154', '#69b46b', '#3f8cff'][p.dataIndex];
+               } } }]
+  });
+
+  var c3 = echarts.init(document.getElementById('chart-dim'));
+  c3.setOption({
+    tooltip: {},
+    radar: {
+      indicator: [{ name: '财务', max: 25 }, { name: '经营', max: 25 },
+                  { name: '法律', max: 25 }, { name: '关联', max: 25 }],
+      radius: '60%',
+      axisName: { color: '#4a5568', fontSize: 12 },
+      splitLine: { lineStyle: { color: '#e2e8f0' } },
+      splitArea: { areaStyle: { color: ['#fbfdff', '#f4f8ff'] } }
+    },
+    series: [{ type: 'radar', areaStyle: { opacity: 0.35 },
+      lineStyle: { color: '#f5a623', width: 2 }, itemStyle: { color: '#f5a623' },
+      data: [{ value: dimData, name: '全量平均' }] }]
+  });
+
+  var c4 = echarts.init(document.getElementById('chart-indicator'));
+  c4.setOption({
+    tooltip: { trigger: 'axis' },
+    legend: { top: 0, fontSize: 12 },
+    grid: { left: 50, right: 20, top: 40, bottom: 30 },
+    xAxis: { type: 'category', data: Object.keys(indicator) },
+    yAxis: { type: 'value' },
+    color: ['#2d6cdf', '#f5a623', '#4caf50'],
+    series: [
+      { name: '近 1 年', type: 'bar', barMaxWidth: 22,
+        data: Object.keys(indicator).map(function (k) { return indicator[k][0]; }) },
+      { name: '近 2 年', type: 'bar', barMaxWidth: 22,
+        data: Object.keys(indicator).map(function (k) { return indicator[k][1]; }) },
+      { name: '近 3 年', type: 'bar', barMaxWidth: 22,
+        data: Object.keys(indicator).map(function (k) { return indicator[k][2]; }) }
+    ]
+  });
+
+  window.addEventListener('resize', function () { c1.resize(); c2.resize(); c3.resize(); c4.resize(); });
+</script>
+{% endblock %}

@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}企业基本信息 - 企业风险评估系统{% endblock %}
+{% block content %}
+<h2>企业基本信息</h2>
+<p class="sub">名称、信用代码、法人、经营状态、注册资本区间、成立日期区间，任意组合查询；每次查询都会记入「我的足迹」。</p>
+
+<form class="filter" method="get" action="/enterprise/">
+  <input type="text" name="q" value="{{ q }}" placeholder="企业名称 / 信用代码 / 法人">
+  <input type="text" name="usc" value="{{ cond.usc }}" placeholder="统一社会信用代码">
+  <input type="text" name="legal" value="{{ cond.legal }}" placeholder="法定代表人">
+  <select name="status">
+    <option value="">全部状态</option>
+    <option value="1" {% if status == "1" %}selected{% endif %}>在营</option>
+    <option value="2" {% if status == "2" %}selected{% endif %}>注销</option>
+    <option value="3" {% if status == "3" %}selected{% endif %}>吊销</option>
+    <option value="4" {% if status == "4" %}selected{% endif %}>迁出</option>
+  </select>
+  <span>注册资本</span>
+  <input class="num" type="text" name="cap_min" value="{{ cond.cap_min }}" placeholder="下限(万)">
+  <span>~</span>
+  <input class="num" type="text" name="cap_max" value="{{ cond.cap_max }}" placeholder="上限(万)">
+  <span>成立</span>
+  <input type="date" name="date_from" value="{{ cond.date_from }}">
+  <span>~</span>
+  <input type="date" name="date_to" value="{{ cond.date_to }}">
+  <select name="sort">
+    <option value="-est_date" {% if sort == "-est_date" %}selected{% endif %}>成立日期（新→旧）</option>
+    <option value="est_date" {% if sort == "est_date" %}selected{% endif %}>成立日期（旧→新）</option>
+    <option value="-reg_cap" {% if sort == "-reg_cap" %}selected{% endif %}>注册资本（高→低）</option>
+    <option value="reg_cap" {% if sort == "reg_cap" %}selected{% endif %}>注册资本（低→高）</option>
+    <option value="firm_name" {% if sort == "firm_name" %}selected{% endif %}>企业名称</option>
+  </select>
+  <button type="submit">查询</button>
+  <a class="reset" href="/enterprise/">重置</a>
+  <span class="total">共 {{ total }} 条</span>
+</form>
+
+<table>
+  <thead>
+    <tr>
+      <th>#</th><th>企业名称</th><th>统一社会信用代码</th><th>法定代表人</th>
+      <th>经营状态</th><th>成立日期</th><th>注册资本(万元)</th><th>操作</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for e in page_obj %}
+    <tr>
+      <td>{{ page_obj.start_index|add:forloop.counter0 }}</td>
+      <td class="name">{{ e.firm_name }}</td>
+      <td>{{ e.usc_code|default:"—" }}</td>
+      <td>{{ e.legal_rep|default:"—" }}</td>
+      <td>{{ e.status_text }}</td>
+      <td>{{ e.est_date|date:"Y-m-d"|default:"—" }}</td>
+      <td>{{ e.reg_cap|default:"—" }}</td>
+      <td class="actions">
+        <a href="/enterprise/{{ e.id }}/">详情</a>
+        {% if is_admin %}<a href="/admin/backend/enterprise/{{ e.id }}/edit/">编辑</a>{% endif %}
+      </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="8" class="empty">没有查询到数据</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<div class="pager">
+  第 {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} 页，共 {{ total }} 条
+  {% if page_obj.has_previous %}
+    <a href="?{{ base_query }}&size={{ size }}&page={{ page_obj.previous_page_number }}">上一页</a>
+  {% endif %}
+  {% if page_obj.has_next %}
+    <a href="?{{ base_query }}&size={{ size }}&page={{ page_obj.next_page_number }}">下一页</a>
+  {% endif %}
+  <span class="sizes">每页：
+    <a href="?{{ base_query }}&size=10&page=1">10</a>
+    <a href="?{{ base_query }}&size=20&page=1">20</a>
+    <a href="?{{ base_query }}&size=50&page=1">50</a>
+  </span>
+</div>
+{% endblock %}

@@ -1,0 +1,50 @@
+{% load static %}<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}企业风险评估系统{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <nav>
+    <span class="brand">企业风险评估系统</span>
+    <div class="nav-links">
+      <a href="/">首页</a>
+      <a href="/data/">数据总表</a>
+      <a href="/enterprise/">企业信息</a>
+      <a href="/risk/">风险指标</a>
+      <a href="/chart/enterprise/">企业可视化</a>
+      <a href="/chart/risk/">风险可视化</a>
+      <a href="/chart/compare/">指标对比</a>
+      <a href="/predict/">AI 预估</a>
+      <a href="/model/">NLP 识别</a>
+      <a href="/footprints/">我的足迹</a>
+      {% if is_admin %}<a href="/admin/backend/">管理后台</a>{% endif %}
+    </div>
+    <div class="nav-user">
+      {% if user.is_authenticated %}
+        <a href="/profile/">{{ user.username }}</a>
+        <a href="/logout/">退出</a>
+      {% else %}
+        <a href="/login/">登录</a>
+        <a href="/register/">注册</a>
+      {% endif %}
+    </div>
+  </nav>
+
+  <main>
+    {% if messages %}
+    <div class="messages">
+      {% for message in messages %}<div class="msg {{ message.tags }}">{{ message }}</div>{% endfor %}
+    </div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer>重庆工程学院 · 模型开发综合实训（20262011） · 企业风险评估系统</footer>
+  <script src="{% static 'js/main.js' %}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

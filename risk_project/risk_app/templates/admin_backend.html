@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}管理后台 - 企业风险评估系统{% endblock %}
+{% block content %}
+<h2>管理后台</h2>
+<p class="sub">管理员可维护企业数据、管理用户账号，并查看系统整体风险统计。</p>
+
+<div class="cards">
+  <div class="card c1"><div class="num">{{ ent_total }}</div><div class="lbl">企业总数</div></div>
+  <div class="card c2"><div class="num">{{ risk_total }}</div><div class="lbl">风险记录数</div></div>
+  <div class="card c3"><div class="num">{{ levels.high }}</div><div class="lbl">高风险企业</div></div>
+  <div class="card c4"><div class="num">{{ user_total }}</div><div class="lbl">系统用户数</div></div>
+</div>
+
+<div class="toolbar">
+  <form class="filter" method="get" action="/admin/backend/" style="flex:1;margin:0">
+    <input type="text" name="q" value="{{ q }}" placeholder="企业名称 / 信用代码 / 法人">
+    <button type="submit">查询</button>
+    <a class="reset" href="/admin/backend/">重置</a>
+    <span class="total">共 {{ total }} 条</span>
+  </form>
+  <a class="btn" href="/admin/backend/enterprise/add/">新增企业</a>
+  <a class="btn ghost" href="/admin/backend/users/">用户管理</a>
+</div>
+
+<table>
+  <thead>
+    <tr><th>#</th><th>企业名称</th><th>信用代码</th><th>法人</th><th>经营状态</th>
+      <th>成立日期</th><th>注册资本(万元)</th><th>操作</th></tr>
+  </thead>
+  <tbody>
+    {% for e in page_obj %}
+    <tr>
+      <td>{{ page_obj.start_index|add:forloop.counter0 }}</td>
+      <td class="name">{{ e.firm_name }}</td>
+      <td>{{ e.usc_code|default:"—" }}</td>
+      <td>{{ e.legal_rep|default:"—" }}</td>
+      <td>{{ e.status_text }}</td>
+      <td>{{ e.est_date|date:"Y-m-d"|default:"—" }}</td>
+      <td>{{ e.reg_cap|default:"—" }}</td>
+      <td class="actions">
+        <a href="/enterprise/{{ e.id }}/">查看</a>
+        <a href="/admin/backend/enterprise/{{ e.id }}/edit/">编辑</a>
+        <form method="post" action="/admin/backend/enterprise/{{ e.id }}/delete/"
+              style="display:inline" onsubmit="return confirm('确认删除该企业及其风险记录？');">
+          {% csrf_token %}
+          <button class="link-danger" type="submit">删除</button>
+        </form>
+      </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="8" class="empty">没有查询到企业数据</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<div class="pager">
+  第 {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} 页，共 {{ total }} 条
+  {% if page_obj.has_previous %}
+    <a href="?q={{ q }}&page={{ page_obj.previous_page_number }}">上一页</a>
+  {% endif %}
+  {% if page_obj.has_next %}
+    <a href="?q={{ q }}&page={{ page_obj.next_page_number }}">下一页</a>
+  {% endif %}
+</div>
+{% endblock %}

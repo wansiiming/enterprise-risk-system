@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}用户管理 - 管理后台{% endblock %}
+{% block content %}
+<h2>用户账号管理</h2>
+<p><a href="/admin/backend/">返回管理后台</a></p>
+
+<div class="section">
+  <h3>新增用户</h3>
+  <form method="post" action="/admin/backend/users/create/">
+    {% csrf_token %}
+    <div class="form-grid">
+      <div class="form-row"><label>用户名</label><input type="text" name="username" required></div>
+      <div class="form-row"><label>密码（至少 6 位）</label><input type="password" name="password" required></div>
+      <div class="form-row"><label>角色</label>
+        <select name="role">
+          <option value="user">普通用户</option>
+          <option value="admin">管理员</option>
+        </select>
+      </div>
+    </div>
+    <div class="actions-line"><button class="btn" type="submit">创建用户</button></div>
+  </form>
+</div>
+
+<div class="section">
+  <h3>用户列表</h3>
+  <table>
+    <thead>
+      <tr><th>#</th><th>用户名</th><th>角色</th><th>部门</th><th>电话</th>
+        <th>状态</th><th>注册时间</th><th>操作</th></tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td>{{ forloop.counter }}</td>
+        <td>{{ row.user.username }}</td>
+        <td>{% if row.role == "admin" %}<span class="badge high">管理员</span>
+            {% else %}<span class="badge gray">普通用户</span>{% endif %}</td>
+        <td>{{ row.department }}</td>
+        <td>{{ row.phone }}</td>
+        <td>{% if row.user.is_active %}启用{% else %}<span style="color:#e05252">禁用</span>{% endif %}</td>
+        <td>{{ row.user.date_joined|date:"Y-m-d H:i" }}</td>
+        <td class="actions">
+          {% if row.user.id == manager_id %}
+            <span class="report-meta">当前账号</span>
+          {% else %}
+          <form method="post" action="/admin/backend/users/{{ row.user.id }}/toggle/" style="display:inline">
+            {% csrf_token %}
+            <button class="link-danger" type="submit">
+              {% if row.user.is_active %}禁用{% else %}启用{% endif %}
+            </button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

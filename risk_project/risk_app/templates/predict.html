@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}AI 风险预估 - 企业风险评估系统{% endblock %}
+{% block content %}
+<h2>AI 大模型风险预估</h2>
+<p class="sub">选择企业风险记录，系统将封装数据调用兼容 OpenAI 协议的开源大模型；未部署大模型时自动降级为本地规则分析。</p>
+
+<div class="section">
+  <form class="toolbar" method="get" action="/predict/">
+    <input type="text" name="q" value="{{ q }}" placeholder="按企业名称 / 法人筛选">
+    <button class="btn" type="submit">筛选</button>
+  </form>
+
+  <div class="toolbar">
+    <select id="record-select">
+      {% for r in records %}
+      <option value="{{ r.id }}" {% if selected == r.id|stringformat:"s" %}selected{% endif %}>
+        {{ r.enterprise.firm_name|default:r.name|truncatechars:30 }} — {{ r.total_risk_score }} 分（{{ r.level_text }}）
+      </option>
+      {% empty %}
+      <option value="">暂无可分析记录</option>
+      {% endfor %}
+    </select>
+    <button class="btn" id="predict-btn" type="button">开始 AI 分析</button>
+    <select id="provider-select">
+      <option value="cloud">云端模型（DeepSeek）</option>
+      <option value="local">本地模型（Ollama）</option>
+      <option value="both">云端 + 本地 对比</option>
+    </select>
+    <span class="loading" id="predict-tip"></span>
+  </div>
+
+  <div class="result-box" id="predict-result">
+    <p class="placeholder">分析结果将显示在这里：风险概述、风险等级与整改建议。</p>
+  </div>
+  <p class="report-meta">
+    模型配置：编辑 <code>risk_project/llm_config.json</code> 的 <code>base_url / api_key / model</code>（云端）
+    与 <code>local</code> 节点（本地 Ollama）；调用失败或超时后自动降级为本地规则分析。
+  </p>
+</div>
+
+{% csrf_token %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  var csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+  var btn = document.getElementById('predict-btn');
+  var tip = document.getElementById('predict-tip');
+  var box = document.getElementById('predict-result');
+  var select = document.getElementById('record-select');
+  var providerSel = document.getElementById('provider-select');
+
+  var LEVEL = { low: '低风险', medium: '中风险', high: '高风险' };
+
+  function sourceLabel(d) {
+    if (d.source === 'llm') { return '云端大模型 ' + d.model; }
+    if (d.source === 'local_llm') { return '本地模型 ' + d.model; }
+    return '本地规则引擎（自动降级）';
+  }
+
+  function card(d, heading) {
+    var html = '<div class="result-item">';
+    if (heading) { html += '<h3 style="margin-top:0">' + heading + '</h3>'; }
+    html += '<div class="result-meta">数据来源：<b>' + sourceLabel(d) + '</b> ｜ 耗时 ' + d.elapsed + ' 秒';
+    if (d.source === 'local') {
+      html += ' ｜ 模型接口未连通（未配置 Key 或服务未启动），已按评分规则生成本地分析。';
+    }
+    html += '</div>';
+    html += '<p>' + d.summary + '</p>';
+    html += '<p><span class="tag warn">风险等级：' + (LEVEL[d.level] || d.level || '—') +
+            '</span><span class="tag">综合得分：' + (d.total !== undefined ? d.total : '—') + '</span></p>';
+    if (d.suggestions && d.suggestions.length) {
+      html += '<h3>整改建议</h3><ul class="advice">';
+      d.suggestions.forEach(function (s) { html += '<li>' + s + '</li>'; });
+      html += '</ul>';
+    }
+    html += '</div>';
+    return html;
+  }
+
+  btn.addEventListener('click', function () {
+    var recordId = select.value;
+    var provider = providerSel ? providerSel.value : 'cloud';
+    if (!recordId) { box.innerHTML = '<p class="placeholder">请先选择一条风险记录。</p>'; return; }
+
+    btn.disabled = true;
+    tip.textContent = '正在分析，请稍候…';
+    box.innerHTML = '<p class="loading">请求已发送，等待模型返回…</p>';
+
+    fetch('/api/predict/', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': csrfToken,
+        'X-Requested-With': 'XMLHttpRequest'
+      },
+      body: JSON.stringify({ record_id: recordId, provider: provider })
+    }).then(function (resp) { return resp.json().then(function (body) { return { ok: resp.ok, body: body }; }); })
+      .then(function (res) {
+        if (!res.ok || res.body.code !== 0) {
+          box.innerHTML = '<p class="placeholder">分析失败：' + (res.body.message || '未知错误') + '</p>';
+          return;
+        }
+        var d = res.body.data;
+        var html = '<h3 style="margin-top:0">' + (d.enterprise || '') + '</h3>';
+        if (d.both) {
+          html += '<p class="result-meta">同一家企业、同一提示词，分别调用云端与本地模型，共耗时 ' + d.elapsed + ' 秒。</p>';
+          html += card(d.results.cloud, '云端模型结果');
+          html += card(d.results.local, '本地模型结果');
+        } else {
+          html += card(d, '');
+        }
+        box.innerHTML = html;
+      })
+      .catch(function (err) {
+        box.innerHTML = '<p class="placeholder">请求异常：' + err + '</p>';
+      })
+      .finally(function () { btn.disabled = false; tip.textContent = ''; });
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}企业详情 - 企业风险评估系统{% endblock %}
+{% block content %}
+<h2>企业详情</h2>
+<p><a href="/enterprise/">返回列表</a></p>
+
+<div class="section">
+  <h3>工商信息</h3>
+  <table class="kv">
+    <tr><th>企业名称</th><td>{{ obj.firm_name }}</td></tr>
+    <tr><th>统一社会信用代码</th><td>{{ obj.usc_code|default:"—" }}</td></tr>
+    <tr><th>企业 EID</th><td>{{ obj.firm_eid|default:"—" }}</td></tr>
+    <tr><th>法定代表人</th><td>{{ obj.legal_rep|default:"—" }}</td></tr>
+    <tr><th>经营状态</th><td>{{ obj.status_text }}</td></tr>
+    <tr><th>成立日期</th><td>{{ obj.est_date|date:"Y-m-d"|default:"—" }}</td></tr>
+    <tr><th>注册资本(万元)</th><td>{{ obj.reg_cap|default:"—" }}</td></tr>
+    <tr><th>登记机关</th><td>{{ obj.reg_agency|default:"—" }}</td></tr>
+    <tr><th>企业类别</th><td>{{ obj.firm_category|default:"—" }}</td></tr>
+    <tr><th>省份 / 城市 / 区县代码</th>
+      <td>{{ obj.province|default:"—" }} / {{ obj.city|default:"—" }} / {{ obj.district|default:"—" }}</td></tr>
+  </table>
+</div>
+
+<div class="section">
+  <h3>关联风险信息</h3>
+  {% if risk %}
+  <table class="kv">
+    <tr><th>综合得分 / 等级</th>
+      <td><span class="score">{{ risk.total_risk_score|default:"—" }}</span>
+        <span class="badge {{ risk.risk_level }}">{{ risk.level_text }}</span></td></tr>
+    <tr><th>裁判（1/2/3 年）</th><td>{{ risk.cai_1 }} / {{ risk.cai_2 }} / {{ risk.cai_3 }}</td></tr>
+    <tr><th>立案（1/2/3 年）</th><td>{{ risk.s_an_1 }} / {{ risk.s_an_2 }} / {{ risk.s_an_3 }}</td></tr>
+    <tr><th>被立案（1/2/3 年）</th><td>{{ risk.li_an_1 }} / {{ risk.li_an_2 }} / {{ risk.li_an_3 }}</td></tr>
+    <tr><th>被执行（1/2/3 年）</th><td>{{ risk.zhi_1 }} / {{ risk.zhi_2 }} / {{ risk.zhi_3 }}</td></tr>
+    <tr><th>12 项指标合计</th><td>{{ risk.total_count }}</td></tr>
+  </table>
+  <div class="actions-line">
+    <a class="btn" href="/risk/{{ risk.id }}/">查看风险详情</a>
+    <a class="btn ghost" href="/risk/{{ risk.id }}/report/">生成风险报告</a>
+  </div>
+  {% else %}
+  <p class="empty">该企业暂无风险记录</p>
+  {% endif %}
+</div>
+{% endblock %}

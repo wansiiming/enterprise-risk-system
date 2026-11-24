@@ -1,0 +1,14 @@
+services:
+  local-llm:
+    build: ./local_llm
+    image: risk-local-llm:1.0
+    container_name: risk-local-llm
+    ports:
+      - "11434:11434"
+    environment:
+      - TRANSFORMERS_OFFLINE=1
+      - LOCAL_MODEL=Qwen/Qwen2.5-0.5B-Instruct
+    volumes:
+      # 宿主机 HuggingFace 缓存（只读挂载），容器内离线加载模型
+      - ${USERPROFILE}/.cache/huggingface:/root/.cache/huggingface:ro
+    restart: unless-stopped
