@@ -112,6 +112,9 @@ cd risk_project && python manage.py test    # 含数据库的集成测试
   前 16 个字、最长间隔 12 字，并排除“无证经营”这类固定搭配。
 - **大模型不可用**：选中的模型请求失败时，不阻塞页面，直接降级到本地规则引擎，
   并把降级原因写进 `fallback_reason` 显示在页面上。
+- **单文件视图过长**：`views.py` 原本 1057 行、38 个函数，按业务拆成 8 个模块，
+  公共常量和查询辅助函数收进 `common.py`，`urls.py` 与模板零改动；
+  拆分前后用 `manage.py test` 和 test client 请求 5 个主要页面做回归。
 
 ## 目录
 
@@ -119,6 +122,7 @@ cd risk_project && python manage.py test    # 含数据库的集成测试
 Dockerfile              Web 镜像
 docker-compose.yml      全栈编排（db / web / nlp / 可选本地大模型）
 risk_project/           Django 工程
+risk_project/risk_app/views/   视图层按业务拆分：dashboard / data / risk / charts / footprints / ai / backend
 risk_project/entrypoint.sh  容器启动：等库 → 建表 → 灌数据 → 起 gunicorn
 risk_project/nlp_service NLP 微服务
 risk_project/local_llm  本地大模型容器
