@@ -1,0 +1,67 @@
+# 一条命令起全栈：MySQL + Django + NLP 微服务
+# 用法：docker compose up -d --build
+# 访问：http://127.0.0.1:8001      演示账号 admin / admin123456
+services:
+  db:
+    image: mysql:8.0
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: root123456
+      MYSQL_DATABASE: risk_assessment
+      MYSQL_USER: risk_user
+      MYSQL_PASSWORD: risk123456
+    ports:
+      - "3308:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot123456"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  nlp:
+    build: ./risk_project/nlp_service
+    image: risk-nlp:2.0
+    ports:
+      - "5001:5001"
+
+  web:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+      nlp:
+        condition: service_started
+    environment:
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_NAME: risk_assessment
+      DB_USER: risk_user
+      DB_PASSWORD: risk123456
+      DJANGO_DEBUG: "1"
+      DJANGO_ALLOWED_HOSTS: "*"
+      NLP_SERVICE_URL: http://nlp:5001
+      # 云端大模型 Key 用环境变量注入，不要写进镜像
+      LLM_API_KEY: ""
+    ports:
+      - "8001:8001"
+    volumes:
+      - ./risk_project/llm_config.json:/app/risk_project/llm_config.json:ro
+
+  # 本地大模型（可选）：docker compose --profile llm up -d
+  local-llm:
+    profiles: ["llm"]
+    build: ./risk_project/local_llm
+    image: risk-local-llm:1.0
+    ports:
+      - "11434:11434"
+    environment:
+      TRANSFORMERS_OFFLINE: "1"
+      LOCAL_MODEL: Qwen/Qwen2.5-0.5B-Instruct
+    volumes:
+      - ${USERPROFILE}/.cache/huggingface:/root/.cache/huggingface:ro
+    restart: unless-stopped
+
+volumes:
+  db_data:

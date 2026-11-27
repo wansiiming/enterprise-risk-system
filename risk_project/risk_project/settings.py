@@ -27,10 +27,15 @@ SECRET_KEY = os.environ.get(
 )
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# 容器部署时用 DJANGO_DEBUG=0 关闭调试页
+DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
 
-# 本机开发允许 127.0.0.1 / localhost；局域网答辩时把老师电脑访问的 IP 加进来
-ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
+# 本机开发默认只允许 127.0.0.1 / localhost；部署时用 DJANGO_ALLOWED_HOSTS 逗号分隔注入
+ALLOWED_HOSTS = [
+    h.strip()
+    for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
+    if h.strip()
+]
 
 
 # Application definition
@@ -47,6 +52,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # 容器里没有 Nginx，用 WhiteNoise 直接托管 collectstatic 的静态文件
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -83,11 +90,11 @@ WSGI_APPLICATION = "risk_project.wsgi.application"
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.mysql",
-        "NAME": "risk_assessment",
-        "USER": "risk_user",
-        "PASSWORD": "risk123456",
-        "HOST": "127.0.0.1",
-        "PORT": "3308",
+        "NAME": os.environ.get("DB_NAME", "risk_assessment"),
+        "USER": os.environ.get("DB_USER", "risk_user"),
+        "PASSWORD": os.environ.get("DB_PASSWORD", "risk123456"),
+        "HOST": os.environ.get("DB_HOST", "127.0.0.1"),
+        "PORT": os.environ.get("DB_PORT", "3308"),
         "OPTIONS": {"charset": "utf8mb4"},
     }
 }
@@ -130,6 +137,12 @@ USE_TZ = True
 STATIC_URL = "/static/"
 # collectstatic 的输出目录（部署时用；开发期由各 app 的 static/ 直接提供）
 STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# 压缩后的静态文件由 WhiteNoise 提供；不用 Manifest 版本，避免模板里漏改路径直接报错
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
+}
 
 # 登录相关跳转（未登录访问受限页面时使用）
 LOGIN_URL = "/login/"

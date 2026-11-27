@@ -1,0 +1,10 @@
+.git
+.gitignore
+docs
+sql
+**/__pycache__
+**/*.pyc
+**/staticfiles
+venv
+.venv
+*.log
